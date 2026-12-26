@@ -19,3 +19,9 @@ Device passcode is shared with The Avenue. Nothing personal is in this repo.
 ## Google setup (one time, for every Hideaway app)
 See Settings > Google setup in the app. The OAuth client ID goes in `kit/config.js` (`googleClientId`) or in Settings.
 It is not a secret. No client secret is used.
+
+## Pop-up notifications (with Docket closed)
+`worker/hideaway-push.js` is a free Cloudflare Worker (KV binding `PUSH`, secret `PAIR_CODE`, cron `* * * * *`).
+Docket sends it only reminder times plus notes sealed with a key that stays on the device; the service worker
+opens them when the push arrives. The Worker makes its own push (VAPID) keys on first run. Setup steps are in
+Docket > Settings > Pop-up notifications.

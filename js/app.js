@@ -8,6 +8,7 @@ import * as CR from './classroom.js';
 import { parseICS } from './ics.js';
 import { ic } from './icons.js';
 import { seedDemo } from './demo.js';
+import * as Push from './push.js';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
 const $ = (s, r = document) => r.querySelector(s);
@@ -404,6 +405,39 @@ function viewSearch() {
 function snip(t, q) { const i = t.toLowerCase().indexOf(q); const s = Math.max(0, i - 30); return (s ? '…' : '') + t.slice(s, i + q.length + 60).replace(/\s+/g, ' '); }
 
 /* ---------------- SETTINGS ---------------- */
+function pushCard() {
+  const pc = Push.cfg();
+  const pill = (cls, t) => `<span class="status-pill ${cls}"><i></i>${esc(t)}</span>`;
+  const ios = Push.isIOS(), inst = Push.installed();
+  let status;
+  if (pc && pc.on) status = pill(pc.lost ? 'warn' : 'ok', pc.lost ? 'This device stopped accepting notifications. Turn them on again.' : `On for this ${pc.name || 'device'}${pc.next ? ' · next one ' + T.fmtDay(new Date(pc.next), S.now).toLowerCase() + ' at ' + T.fmtTime(new Date(pc.next)) : ''}`);
+  else if (ios && !inst) status = pill('warn', 'On iPhone, add Docket to your Home Screen first');
+  else if (!Push.supported()) status = pill('warn', 'This browser cannot show notifications');
+  else if ('Notification' in window && Notification.permission === 'denied') status = pill('bad', 'Notifications are blocked for Docket in your settings');
+  else status = pill('', 'Off · alerts only while Docket is open');
+  const saved = pc || {};
+  return `<div class="card"><h3>${ic('bell')}Pop-up notifications</h3>
+    <p>Real notifications, like any other app, even when Docket is closed. Tests remind you 3 days and 1 day before, assignments a day before and 3 hours before, events 30 minutes before. They come through your own free helper on Cloudflare, which only knows the times. The words are sealed on this device.</p>
+    <div class="row2">${status}</div>
+    ${pc && pc.on ? `<div class="row2" style="margin-top:12px"><button class="btn sm primary" data-act="pushtest">${ic('bell')} Send a test</button><button class="btn sm ghost" data-act="pushoff">Turn off on this device</button></div>`
+      : (ios && !inst) ? `<ol><li>Open this page in <b>Safari</b> on your iPhone.</li><li>Tap <b>Share</b>, then <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Docket from your Home Screen and come back here.</li></ol>`
+      : `<div class="form" style="margin-top:12px"><label class="field"><span>Helper address</span><input class="input" id="pushurl" placeholder="https://hideaway-push.yourname.workers.dev" value="${esc(saved.url || localStorage.getItem('docket.push.url') || '')}" spellcheck="false" autocomplete="off" inputmode="url"></label>
+        <label class="field"><span>Pair code (the one you made up in Cloudflare)</span><input class="input" id="pushcode" type="password" autocomplete="off" placeholder="Pair code"></label>
+        <div class="row2"><button class="btn sm primary" data-act="pushon">${ic('bell')} Turn on pop-up notifications</button></div></div>`}
+    <details class="more" style="margin-top:14px"><summary>${ic('more')} Set up the free helper (once, about 5 minutes)</summary>
+      <ol>
+        <li>Make a free account at <code>dash.cloudflare.com</code> (the Free plan, no card).</li>
+        <li><b>Storage &amp; Databases → KV → Create</b>: name it <code>hideaway-push</code>.</li>
+        <li><b>Workers &amp; Pages → Create → Start with Hello World</b>, name it <code>hideaway-push</code>, Deploy, then <b>Edit code</b>. Delete what's there, paste the helper code (button below), and Deploy.</li>
+        <li>In the Worker: <b>Settings → Bindings → Add → KV namespace</b>. Variable name <code>PUSH</code>, namespace <code>hideaway-push</code>.</li>
+        <li><b>Settings → Variables and Secrets → Add</b>: type <b>Secret</b>, name <code>PAIR_CODE</code>, value: a phrase you make up just for this (not a real password).</li>
+        <li><b>Settings → Trigger events → Add → Cron Triggers</b>: every minute, <code>* * * * *</code>.</li>
+        <li>Copy the Worker's address (it ends in <code>workers.dev</code>) and your pair code into the boxes above, then tap Turn on. Do it once on your iPhone and once on your Mac.</li>
+      </ol>
+      <div class="row2" style="margin-top:10px"><button class="btn sm" data-act="copyworker">${ic('note')} Copy helper code</button><a class="btn sm ghost" href="worker/hideaway-push.js" target="_blank" rel="noopener">View it</a></div>
+    </details></div>`;
+}
+
 function viewSettings() {
   const st = sync.state.status, cid = google.clientId();
   const pill = (cls, t) => `<span class="status-pill ${cls}"><i></i>${esc(t)}</span>`;
@@ -432,9 +466,7 @@ function viewSettings() {
     <p>Bring in a school calendar, a karate or tabla schedule, or anything you can download as an .ics calendar file. Re-importing the same file updates it instead of doubling it.</p>
     <label class="btn sm" style="cursor:pointer">${ic('upload')} Import .ics file<input type="file" accept=".ics,text/calendar" data-act="ics" hidden></label></div>
 
-  <div class="card"><h3>${ic('bell')}Reminders</h3>
-    <p>Docket alerts you at each item's reminder times while it is open on your phone or Mac. Tests remind you 3 days and 1 day before, assignments a day before and 3 hours before.</p>
-    <div class="row2">${perm === 'granted' ? pill('ok', 'Alerts are on for this device') : perm === 'denied' ? pill('bad', 'Alerts are blocked in this browser’s settings') : perm === 'unsupported' ? pill('warn', 'On iPhone, add Docket to your Home Screen first') : `<button class="btn sm primary" data-act="notif">${ic('bell')} Turn on alerts</button>`}${perm === 'granted' ? '<button class="btn sm ghost" data-act="testnotif">Send a test</button>' : ''}</div></div>
+  ${pushCard()}
 
   <div class="card"><h3>${ic('grid')}Categories</h3>
     <p>Colors and the words that sort things automatically (type “karate” and it lands in Karate). Separate words with commas.</p>
@@ -708,6 +740,21 @@ document.addEventListener('click', async (ev) => {
       const a2 = document.createElement('a'); a2.href = URL.createObjectURL(new Blob([JSON.stringify(dump)], { type: 'application/json' }));
       a2.download = `hideaway-backup-${T.ymd(new Date())}.json`; a2.click(); setTimeout(() => URL.revokeObjectURL(a2.href), 5000); return;
     }
+    case 'pushon': {
+      const url = $('#pushurl').value, code = $('#pushcode').value;
+      localStorage.setItem('docket.push.url', url.trim());
+      el.disabled = true; el.textContent = 'Turning on…';
+      try { await Push.enable(url, code); await Push.schedule(S.items).catch(() => {}); toast('Pop-up notifications are on'); }
+      catch (e) { toast(e.message || 'That did not work', 5000); }
+      return render();
+    }
+    case 'pushoff': await Push.disable(); toast('Notifications off on this device'); return render();
+    case 'pushtest': try { await Push.test(); toast('Test sent. It should pop up in a few seconds.'); } catch (e) { toast(e.message, 5000); } return;
+    case 'copyworker': {
+      try { const code = await fetch('worker/hideaway-push.js').then((r) => r.text()); await navigator.clipboard.writeText(code); toast('Helper code copied. Paste it into the Cloudflare editor.'); }
+      catch { toast('Could not copy. Use View it and copy from there.', 4000); }
+      return;
+    }
     case 'notif': { const p = await Notification.requestPermission(); toast(p === 'granted' ? 'Alerts are on' : 'Alerts stay off'); return render(); }
     case 'testnotif': return notify('Docket alerts work', 'You will see reminders like this one.', 'test');
     case 'catadd': { const c = await store.put('docket.categories', { name: 'New category', color: '#9aa4b2', icon: 'dot', keywords: [], sort: 95 }); S.cats = await categories(store); render(); setTimeout(() => { const i = document.querySelector(`[data-act="catname"][data-id="${c.id}"]`); i && (i.focus(), i.select()); }, 50); return; }
@@ -818,7 +865,8 @@ async function boot() {
   render();
   if (back && back.purpose === 'classroom' && back.ok) runClassroom(true);
   else if (back && !back.ok && back.error && back.error !== 'state') toast(back.error === 'access_denied' ? 'Google sign-in was cancelled or blocked' : 'Google needs you to sign in again');
-  store.on(async () => { await load(); if (!$('#sheet').classList.contains('show')) render(); else renderSide(route()); });
+  store.on(async (cols) => { await load(); if (cols.has('docket.items')) Push.scheduleSoon(() => S.items); if (!$('#sheet').classList.contains('show')) render(); else renderSide(route()); });
+  if (!DEMO) { Push.scheduleSoon(() => S.items, 1500); setInterval(() => Push.schedule(S.items).catch(() => {}), 60 * 6e4); }
   sync.onState(() => { const r = route(); renderSide(r); renderTop(r); if (r.v === 'settings' && !$('#sheet').classList.contains('show')) render(); });
   if (!DEMO) sync.auto(['docket']);
   weather().then((w) => { S.wx = w; if (route().v === 'today') render(); }).catch(() => {});
