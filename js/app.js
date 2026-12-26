@@ -400,7 +400,7 @@ function viewSearch() {
     const notes = S.items.filter((i) => i.kind === 'note').sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
     res = `<div class="group"><h3>Notes <span class="n">${notes.length}</span></h3>${notes.length ? `<div class="tlist">${notes.map(undatedRow).join('')}</div>` : '<div class="empty" style="padding:18px">Notes you save, or tell Jarvis, show up here.</div>'}</div>`;
   }
-  return `<div class="searchbox">${ic('search')}<input id="q" class="input" placeholder="Search everything: titles, notes, classes, places" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search"></div>${res}`;
+  return `<div class="searchbox">${ic('search')}<input id="q" class="input" placeholder="Search titles, notes, classes, places" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search"></div>${res}`;
 }
 function snip(t, q) { const i = t.toLowerCase().indexOf(q); const s = Math.max(0, i - 30); return (s ? '…' : '') + t.slice(s, i + q.length + 60).replace(/\s+/g, ' '); }
 

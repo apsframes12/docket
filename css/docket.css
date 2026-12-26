@@ -251,8 +251,8 @@ body.hw { --accent: #6f8cff; --accent-ink: #070a18; --accent-soft: rgba(111,140,
 
 /* ---------- search ---------- */
 .searchbox { position: relative; margin-bottom: 20px; }
-.searchbox .i { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--ink-3); }
-.searchbox input { padding-left: 46px; height: 54px; border-radius: 17px; font-size: 17px; }
+.searchbox .i { position: absolute; left: 17px; pointer-events: none; top: 50%; transform: translateY(-50%); color: var(--ink-3); }
+.hw .searchbox input.input { padding-left: 50px; height: 54px; border-radius: 17px; font-size: 17px; }
 mark { background: rgba(111,140,255,.28); color: var(--ink); border-radius: 3px; padding: 0 1px; }
 
 /* ---------- sheets / editor ---------- */
