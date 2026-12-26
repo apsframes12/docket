@@ -460,7 +460,7 @@ function viewSettings() {
   const deleted = (S.trash || []);
   return `<div class="calbar"><h1>Settings</h1></div><div class="set">
   <div class="card"><h3>${ic('cloud')}Backup and sync</h3>
-    <p>Docket keeps everything on this device. Connect your personal Google account to back it up to a hidden Hideaway folder in your Google Drive, so your phone, your Mac and Fit Check all see the same calendar. The same sign-in lets Docket pick up things you tell Claude, like a test date or “I did laundry today”.</p>
+    <p>Docket keeps everything on this device. Connect your personal Google account to back it up to a hidden Hideaway folder in your Google Drive, so your phone, your Mac and Fit Check all see the same calendar. The same sign-in lets Docket pick up things you tell Claude, like a test date or “I did laundry today”. One sign-in covers all your Hideaway apps: connect here, in Fit Check or in Stack, and the others on this browser are connected too.</p>
     <div class="row2">${driveStatus}</div>
     <div class="row2" style="margin-top:8px">${inboxStatus()}</div>
     <div class="row2" style="margin-top:12px">${cid ? (google.token('drive') ? `<button class="btn sm" data-act="sync">${ic('sync')} Sync now</button><button class="btn sm ghost" data-act="gdisc" data-p="drive">Disconnect</button>` : `<button class="btn sm primary" data-act="gconn" data-p="drive">${ic('cloud')} ${google.connected('drive') ? 'Reconnect' : 'Connect'} Google Drive</button>`) : ''}
@@ -492,16 +492,17 @@ function viewSettings() {
   <div class="card"><h3>${ic('home')}The Hideaway</h3><p>Your personal apps. Docket shares its calendar with Fit Check.</p>${switcherHTML('docket')}</div>
 
   <div class="card"><h3>${ic('gear')}Google setup <span class="faint" style="font:500 12px var(--ui)">one time, for every Hideaway app</span></h3>
-    <p>Google needs a free “client ID” that you create in your own Google Cloud account. It is not a password; it only works on your Hideaway pages.</p>
+    ${cid ? `<p><span class="status-pill ok"><i></i>Done. Docket, Fit Check and Stack all use this one setup.</span></p><p class="faint">${google.connected('drive') ? `Signed in as ${esc(google.email('drive') || 'your Google account')}. On this browser that one sign-in connects every Hideaway app.` : 'Tap Connect Google Drive above once. On this browser it connects every Hideaway app.'} On iPhone, each Home Screen app keeps its own storage, so each one asks for a single Connect tap, nothing to type.</p><details><summary class="faint" style="cursor:pointer">Change client ID or see the steps</summary>` : ''}
+    <p>Google needs a free “client ID” that you create in your own Google Cloud account. It is not a password; it only works on your Hideaway pages. You do this once, in any one Hideaway app, and every app uses it.</p>
     <div class="field"><span>Google client ID</span><input class="input" id="cid" placeholder="123456789-abc….apps.googleusercontent.com" value="${esc(cid)}" spellcheck="false" autocomplete="off"></div>
     <div class="row2" style="margin-top:10px"><button class="btn sm" data-act="savecid">Save client ID</button></div>
     <ol>
       <li>Go to <code>console.cloud.google.com</code> and sign in with your personal Google account. Make a project named <code>Hideaway</code>.</li>
       <li>APIs &amp; Services → Library: turn on <b>Google Drive API</b> and <b>Google Classroom API</b>.</li>
       <li>OAuth consent screen: User type <b>External</b>, app name <code>Hideaway</code>, your email for support and developer contact. Leave it in <b>Testing</b>. Under Test users add your personal Gmail and your school email.</li>
-      <li>Credentials → Create credentials → OAuth client ID → <b>Web application</b>. Authorized JavaScript origin: <code>https://apsframes12.github.io</code>. Authorized redirect URIs: <code>https://apsframes12.github.io/docket/</code>, <code>https://apsframes12.github.io/fit-check/</code>, <code>https://apsframes12.github.io/jarvis/</code>, <code>https://apsframes12.github.io/stack/</code></li>
-      <li>Copy the Client ID here (or send it to Claude to put in every app). No client secret is needed.</li>
-    </ol></div>
+      <li>Credentials → Create credentials → OAuth client ID → <b>Web application</b>. Authorized JavaScript origin: <code>https://apsframes12.github.io</code>. Authorized redirect URIs: <code>https://apsframes12.github.io/docket/</code>, <code>https://apsframes12.github.io/fit-check/</code>, <code>https://apsframes12.github.io/stack/</code></li>
+      <li>Copy the Client ID here, or send it to Claude, who builds it into every Hideaway app so no app (or iPhone) ever asks for it again. No client secret is needed.</li>
+    </ol>${cid ? '</details>' : ''}</div>
   </div>`;
 }
 
