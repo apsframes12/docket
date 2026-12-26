@@ -11,7 +11,7 @@ export async function seedDemo(store) {
     { ...base, kind: 'event', title: 'Karate', category_id: 'cat-karate', start_at: at(-14 + next(2), 18), end_at: at(-14 + next(2), 19, 15), recur: { freq: 'weekly', interval: 1, days: [2, 4] }, location: 'Dojo', remind: [60] },
     { ...base, kind: 'event', title: 'Tabla lesson', category_id: 'cat-tabla', start_at: at(-7 + next(6), 11), end_at: at(-7 + next(6), 12), recur: { freq: 'weekly', interval: 1, days: [6] }, notes: 'Practice teentaal kaida before class', remind: [30] },
     { ...base, kind: 'event', title: 'DECA chapter meeting', category_id: 'cat-deca', start_at: at(2, 15, 45), end_at: at(2, 16, 45), location: 'Room 214' },
-    { ...base, kind: 'test', title: 'AP Chemistry unit test', category_id: 'cat-school', course: 'AP Chemistry', start_at: at(3, 8), remind: [4320, 1440], priority: 2, notes: 'Stoichiometry, limiting reagents, percent yield', source: 'jarvis' },
+    { ...base, kind: 'test', title: 'AP Chemistry unit test', category_id: 'cat-school', course: 'AP Chemistry', start_at: at(3, 8), remind: [4320, 1440], priority: 2, notes: 'Stoichiometry, limiting reagents, percent yield', source: 'claude' },
     { ...base, kind: 'assignment', title: 'English essay draft', category_id: 'cat-school', course: 'English 2 Honors', start_at: at(1, 23, 59), remind: [1440, 180], source: 'classroom' },
     { ...base, kind: 'assignment', title: 'Pre-calc problem set 6.2', category_id: 'cat-school', course: 'Pre-Calculus', start_at: at(0, 23, 59), remind: [180], source: 'classroom' },
     { ...base, kind: 'event', title: 'Portal call prep', category_id: 'cat-work', start_at: at(0, 16, 30), end_at: at(0, 17, 15) },

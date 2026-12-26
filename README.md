@@ -1,6 +1,6 @@
 # Docket
 
-Avy's calendar and task hub, part of **The Hideaway** (with Fit Check, Jarvis and Stack).
+Avy's calendar and task hub, part of **The Hideaway** (with Fit Check and Stack).
 Live at https://apsframes12.github.io/docket/ · preview with sample data: `?demo`
 
 - Today: greeting, weather, heads-up cards (tests coming, due soon, overdue, double-booked), hour-by-hour day with free time, to-dos, next 7 days.

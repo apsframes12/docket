@@ -1,4 +1,4 @@
-// Docket's public contract. Any Hideaway app can import this (Jarvis does) to add things to
+// Docket's public contract. Any Hideaway app (and the Claude inbox) can import this to add things to
 // Docket or read a day. Collections: 'docket.items', 'docket.categories'.
 import { sod, addDays, ymd, fromYmd, atTime, expand } from './time.js';
 
@@ -109,7 +109,7 @@ export async function apply(store, a) {
   throw new Error('Docket does not know ' + t);
 }
 
-// One day of Docket, for Fit Check, Jarvis and the morning view.
+// One day of Docket, for Fit Check and the morning view.
 // -> { date:'YYYY-MM-DD', items:[{ id, kind, title, all_day, start:'HH:MM'|null, end, category, color, dress, location, course, done, notes }] }
 export async function day(store, date) {
   const d = date ? fromYmd(date) : sod(new Date());

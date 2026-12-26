@@ -8,8 +8,8 @@ export { inbox, INBOX_NAME } from './inbox.js';
 import { HIDEAWAY, APPS } from './config.js';
 import { store } from './store.js';
 
-// ---- Actions: one app (mostly Jarvis) asks another to do something ----
-// act('docket.add_test', { title:'Chemistry test', date:'2027-01-08', course:'AP Chemistry' }, 'I have a chem test next Friday', 'jarvis')
+// ---- Actions: one app (or the Claude inbox) asks another to do something ----
+// act('docket.add_test', { title:'Chemistry test', date:'2027-01-08', course:'AP Chemistry' }, 'I have a chem test next Friday', 'claude')
 // If kit/<target>-actions.js exists in this app, it runs right away; the action is logged in
 // 'hideaway.actions' either way (status applied | failed | pending). Pending ones are applied by
 // the target app the next time it opens (drainInbox).
