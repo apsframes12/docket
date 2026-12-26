@@ -1,5 +1,6 @@
 // Docket — Avy's calendar and task hub. Part of The Hideaway.
-import { store, sync, google, unlock, lockNow, drainInbox, toast, esc, switcherHTML, weather, WX, useDatabase } from '../kit/hideaway.js';
+import { store, sync, google, unlock, lockNow, drainInbox, toast, esc, switcherHTML, weather, WX, useDatabase, inbox, INBOX_NAME } from '../kit/hideaway.js';
+import { ensureLaundrySchedule } from '../kit/closet-actions.js';
 import { categories, apply as applyDocket, guessCategory } from '../kit/docket-actions.js';
 import * as T from '../kit/time.js';
 import { parseQuick } from './parse.js';
@@ -224,7 +225,7 @@ function viewToday() {
     if (o.it.kind === 'event') { const end = o.end || o.start; if (!cursor || end > cursor) cursor = end; }
   }
   if (!nowPlaced && timedOnly.length) ag += `<div class="nowline"><span class="tm">${T.fmtTime(now)}</span><span class="ln"></span></div>`;
-  if (!timed.length) ag = `<div class="empty"><b>Open day.</b>Tap + to add something, or say it to Jarvis.</div>`;
+  if (!timed.length) ag = `<div class="empty"><b>Open day.</b>Tap + to add something, or just tell Claude.</div>`;
   // tasks
   const due = T.expand(items, T.addDays(today, -21), T.addDays(today, 1)).filter((o) => ['task', 'assignment', 'reminder'].includes(o.it.kind) && (!o.done || T.sameDay(o.day, today)) && (T.sameDay(o.day, today) || (!o.it.recur && !o.done)));
   const someday = items.filter((i) => ['task', 'assignment'].includes(i.kind) && !i.start_at && !i.done).slice(0, 6);
@@ -237,7 +238,7 @@ function viewToday() {
     const dots = [...new Set(os.map((o) => colorOf(o.it)))].slice(0, 4).map((c) => `<i style="background:${c}"></i>`).join('');
     wk += `<button class="${i === 0 ? 'today' : ''}" data-act="day" data-d="${T.ymd(d)}"><span class="wd">${T.WD[d.getDay()]}</span><span class="dn">${d.getDate()}</span><span class="dots">${dots}</span><span class="bar"><i style="width:${Math.round(load * 100)}%"></i></span></button>`;
   }
-  const banner = !DEMO && sync.state.status === 'off' && !localStorage.getItem('docket.nobanner') ? `<div class="banner">${ic('cloud')}<span>Docket is saving on this device only. Turn on Google Drive backup so your phone, Mac and Jarvis stay in step.</span><span class="sp"></span><a class="btn sm" href="#/settings">Set up</a></div>` : '';
+  const banner = !DEMO && sync.state.status === 'off' && !localStorage.getItem('docket.nobanner') ? `<div class="banner">${ic('cloud')}<span>Docket is saving on this device only. Turn on Google Drive backup so your phone, Mac and Fit Check stay in step, and Claude can add things for you.</span><span class="sp"></span><a class="btn sm" href="#/settings">Set up</a></div>` : '';
   return `${banner}
   <section class="hero"><div class="hero-row"><div><div class="kicker">${T.WDL[now.getDay()]} · ${T.MOL[now.getMonth()]} ${now.getDate()}</div>
     <h1>${greet}, <i>Avy</i>.</h1></div>${wx}</div><p class="sum">${sum}</p></section>
@@ -398,13 +399,23 @@ function viewSearch() {
       || `<div class="empty"><b>No matches.</b>Try another word, a class name or a place.</div>`;
   } else {
     const notes = S.items.filter((i) => i.kind === 'note').sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
-    res = `<div class="group"><h3>Notes <span class="n">${notes.length}</span></h3>${notes.length ? `<div class="tlist">${notes.map(undatedRow).join('')}</div>` : '<div class="empty" style="padding:18px">Notes you save, or tell Jarvis, show up here.</div>'}</div>`;
+    res = `<div class="group"><h3>Notes <span class="n">${notes.length}</span></h3>${notes.length ? `<div class="tlist">${notes.map(undatedRow).join('')}</div>` : '<div class="empty" style="padding:18px">Notes you save, or tell Claude, show up here.</div>'}</div>`;
   }
   return `<div class="searchbox">${ic('search')}<input id="q" class="input" placeholder="Search titles, notes, classes, places" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search"></div>${res}`;
 }
 function snip(t, q) { const i = t.toLowerCase().indexOf(q); const s = Math.max(0, i - 30); return (s ? '…' : '') + t.slice(s, i + q.length + 60).replace(/\s+/g, ' '); }
 
 /* ---------------- SETTINGS ---------------- */
+function inboxStatus() {
+  const st = inbox.state;
+  const pill = (cls, t) => `<span class="status-pill ${cls}"><i></i>${esc(t)}</span>`;
+  if (!google.connected('drive')) return pill('', 'Updates from Claude start once Google Drive is connected');
+  if (st.status === 'needs-scope') return pill('warn', 'Reconnect Google Drive once so Docket can read updates from Claude');
+  if (st.status === 'nofile') return pill('', `Ready for updates from Claude (no ${INBOX_NAME} in your Drive yet)`);
+  if (st.status === 'error') return pill('bad', st.error || 'Could not read updates from Claude');
+  if (st.status === 'idle') return pill('ok', `Updates from Claude: checked ${st.at ? T.fmtTime(new Date(st.at)) : ''}`);
+  return pill('', 'Updates from Claude: checking…');
+}
 function pushCard() {
   const pc = Push.cfg();
   const pill = (cls, t) => `<span class="status-pill ${cls}"><i></i>${esc(t)}</span>`;
@@ -449,8 +460,9 @@ function viewSettings() {
   const deleted = (S.trash || []);
   return `<div class="calbar"><h1>Settings</h1></div><div class="set">
   <div class="card"><h3>${ic('cloud')}Backup and sync</h3>
-    <p>Docket keeps everything on this device. Connect your personal Google account to back it up to a hidden Docket folder in your Google Drive, so your phone, your Mac, Jarvis and Fit Check all see the same calendar. Only the Hideaway apps can see that folder.</p>
+    <p>Docket keeps everything on this device. Connect your personal Google account to back it up to a hidden Hideaway folder in your Google Drive, so your phone, your Mac and Fit Check all see the same calendar. The same sign-in lets Docket pick up things you tell Claude, like a test date or “I did laundry today”.</p>
     <div class="row2">${driveStatus}</div>
+    <div class="row2" style="margin-top:8px">${inboxStatus()}</div>
     <div class="row2" style="margin-top:12px">${cid ? (google.token('drive') ? `<button class="btn sm" data-act="sync">${ic('sync')} Sync now</button><button class="btn sm ghost" data-act="gdisc" data-p="drive">Disconnect</button>` : `<button class="btn sm primary" data-act="gconn" data-p="drive">${ic('cloud')} ${google.connected('drive') ? 'Reconnect' : 'Connect'} Google Drive</button>`) : ''}
       <button class="btn sm ghost" data-act="export">${ic('download')} Save a backup file</button>
       <label class="btn sm ghost" style="cursor:pointer">${ic('upload')} Restore from file<input type="file" accept=".json,application/json" data-act="import" hidden></label></div></div>
@@ -460,7 +472,7 @@ function viewSettings() {
     <div class="row2">${crStatus}</div>
     <div class="row2" style="margin-top:12px">${cid ? `${crInfo && google.token('classroom') ? `<button class="btn sm primary" data-act="crsync">${ic('sync')} Sync Classroom</button>` : `<button class="btn sm primary" data-act="gconn" data-p="classroom">${ic('grad')} ${crInfo ? 'Reconnect' : 'Connect'} Classroom</button>`}${crInfo ? '<button class="btn sm ghost" data-act="gdisc" data-p="classroom">Disconnect</button>' : ''}` : ''}</div>
     ${S.courses.length ? `<div class="courses">${S.courses.sort((a, b) => a.name.localeCompare(b.name)).map((c) => `<label><span class="sw-t"><input type="checkbox" data-act="course" data-id="${c.id}" ${c.enabled !== false ? 'checked' : ''}><span></span></span>${esc(c.name)}${c.section ? ` <span class="faint">· ${esc(c.section)}</span>` : ''}</label>`).join('')}</div>` : ''}
-    <p style="margin:12px 0 0;font-size:12.5px" class="faint">If your school blocks outside apps on student accounts, Classroom will say so when you connect. Tests you hear about in class can always go in by voice: “Jarvis, I have a chem test Friday.”</p></div>
+    <p style="margin:12px 0 0;font-size:12.5px" class="faint">If your school blocks outside apps on student accounts, Classroom will say so when you connect. Tests you hear about in class can always go in through Claude: “I have a chem test Friday.”</p></div>
 
   <div class="card"><h3>${ic('upload')}Calendar files</h3>
     <p>Bring in a school calendar, a karate or tabla schedule, or anything you can download as an .ics calendar file. Re-importing the same file updates it instead of doubling it.</p>
@@ -477,7 +489,7 @@ function viewSettings() {
     <p>Docket opens with your Avenue passcode on each device. Nothing is stored on any server: only this device and, if you connect it, your own Google Drive.</p>
     <div class="row2"><button class="btn sm" data-act="lock">${ic('lock')} Lock now</button><button class="btn sm ghost" data-act="trash">${ic('trash')} Recently deleted</button></div></div>
 
-  <div class="card"><h3>${ic('home')}The Hideaway</h3><p>Your personal apps. Docket shares its calendar with Jarvis and Fit Check.</p>${switcherHTML('docket')}</div>
+  <div class="card"><h3>${ic('home')}The Hideaway</h3><p>Your personal apps. Docket shares its calendar with Fit Check.</p>${switcherHTML('docket')}</div>
 
   <div class="card"><h3>${ic('gear')}Google setup <span class="faint" style="font:500 12px var(--ui)">one time, for every Hideaway app</span></h3>
     <p>Google needs a free “client ID” that you create in your own Google Cloud account. It is not a password; it only works on your Hideaway pages.</p>
@@ -488,7 +500,7 @@ function viewSettings() {
       <li>APIs &amp; Services → Library: turn on <b>Google Drive API</b> and <b>Google Classroom API</b>.</li>
       <li>OAuth consent screen: User type <b>External</b>, app name <code>Hideaway</code>, your email for support and developer contact. Leave it in <b>Testing</b>. Under Test users add your personal Gmail and your school email.</li>
       <li>Credentials → Create credentials → OAuth client ID → <b>Web application</b>. Authorized JavaScript origin: <code>https://apsframes12.github.io</code>. Authorized redirect URIs: <code>https://apsframes12.github.io/docket/</code>, <code>https://apsframes12.github.io/fit-check/</code>, <code>https://apsframes12.github.io/jarvis/</code>, <code>https://apsframes12.github.io/stack/</code></li>
-      <li>Copy the Client ID here (or send it to Jarvis to put in every app). No client secret is needed.</li>
+      <li>Copy the Client ID here (or send it to Claude to put in every app). No client secret is needed.</li>
     </ol></div>
   </div>`;
 }
@@ -570,7 +582,7 @@ function openEditor(it, occDay) {
   const r = e.recur || {};
   const occ = occDay ? T.occ(e, T.fromYmd(occDay)) : null;
   const cat = catOf(e);
-  const sh = openSheet(`<div class="sh-top"><span class="kicker">${isNew ? 'New' : e.source === 'classroom' ? 'From Google Classroom' : e.source === 'jarvis' ? 'Added by Jarvis' : 'Edit'}</span><button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div>
+  const sh = openSheet(`<div class="sh-top"><span class="kicker">${isNew ? 'New' : e.source === 'classroom' ? 'From Google Classroom' : e.source === 'jarvis' || e.source === 'claude' ? 'Added by Claude' : e.source === 'fitcheck' ? 'From Fit Check' : 'Edit'}</span><button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div>
   <form class="form" id="ed" autocomplete="off">
     <textarea class="title-in" name="title" rows="1" placeholder="What is it?" required>${esc(e.title || '')}</textarea>
     <div class="kinds">${KINDS.map(([k, l]) => `<button type="button" data-k="${k}" class="${e.kind === k ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -862,13 +874,18 @@ async function boot() {
   if (DEMO) await seedDemo(store);
   await load();
   await drainInbox('docket', applyDocket);
+  if (!DEMO) { try { await ensureLaundrySchedule(store); } catch {} await load(); }
   render();
   if (back && back.purpose === 'classroom' && back.ok) runClassroom(true);
   else if (back && !back.ok && back.error && back.error !== 'state') toast(back.error === 'access_denied' ? 'Google sign-in was cancelled or blocked' : 'Google needs you to sign in again');
   store.on(async (cols) => { await load(); if (cols.has('docket.items')) Push.scheduleSoon(() => S.items); if (!$('#sheet').classList.contains('show')) render(); else renderSide(route()); });
   if (!DEMO) { Push.scheduleSoon(() => S.items, 1500); setInterval(() => Push.schedule(S.items).catch(() => {}), 60 * 6e4); }
   sync.onState(() => { const r = route(); renderSide(r); renderTop(r); if (r.v === 'settings' && !$('#sheet').classList.contains('show')) render(); });
-  if (!DEMO) sync.auto(['docket']);
+  if (!DEMO) {
+    sync.auto(['docket', 'closet']);
+    inbox.onState((st) => { if (st.last && st.last.length && st.status === 'idle') { toast(st.last.length === 1 ? `From Claude: ${st.last[0]}` : `From Claude: ${st.last.length} updates`, 4000); st.last = []; } if (route().v === 'settings' && !$('#sheet').classList.contains('show')) render(); });
+    inbox.auto();
+  }
   weather().then((w) => { S.wx = w; if (route().v === 'today') render(); }).catch(() => {});
   setInterval(() => { tickReminders(); const r = route(); if ((r.v === 'today' || r.v === 'cal') && !$('#sheet').classList.contains('show') && document.activeElement?.tagName !== 'INPUT') render(); }, 60e3);
   tickReminders();
