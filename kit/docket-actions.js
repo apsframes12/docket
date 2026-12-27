@@ -1,3 +1,4 @@
+// carry: true = keep the task on the calendar every day until it's done.
 // Docket's public contract. Any Hideaway app (and the Claude inbox) can import this to add things to
 // Docket or read a day. Collections: 'docket.items', 'docket.categories'.
 import { sod, addDays, ymd, fromYmd, atTime, expand } from './time.js';
@@ -74,7 +75,7 @@ export async function apply(store, a) {
       start_at: start ? start.toISOString() : null, end_at: end ? end.toISOString() : null, all_day: allDay,
       done: false, priority: p.priority ?? (kind === 'test' ? 2 : 0), location: p.location || '', url: p.url || '',
       course: p.course || '', dress: p.dress || null, remind: p.remind || DEFAULT_REMIND[kind] || [],
-      recur: p.recur || null, recur_skip: [], recur_done: [], checklist: [], source: ['jarvis', 'claude'].includes(a.source) ? a.source : (p.source || 'manual'),
+      recur: p.recur || null, carry: !!p.carry && !p.recur, recur_skip: [], recur_done: [], checklist: [], source: ['jarvis', 'claude'].includes(a.source) ? a.source : (p.source || 'manual'),
       created_at: Date.now(),
     });
     return { id: it.id, title: it.title, kind: it.kind, start_at: it.start_at };

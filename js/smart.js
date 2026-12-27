@@ -11,7 +11,7 @@ export function headsUp(items, now = new Date(), opts = {}) {
   const occ = expand(items, addDays(today, -14), addDays(today, 15));
   // overdue (not repeating)
   for (const o of occ) {
-    if (o.it.recur || !isDue(o.it) || o.done || o.it.kind === 'reminder') continue;
+    if (o.it.recur || o.it.carry || !isDue(o.it) || o.done || o.it.kind === 'reminder') continue;
     const due = o.it.all_day ? addDays(o.day, 1) : o.start;
     if (due < now && sameDay(o.day, o.it.start_at ? new Date(o.it.start_at) : o.day)) out.push({ type: 'overdue', tone: 'bad', o, title: o.it.title, line: `Was due ${fmtDay(o.day, now).toLowerCase()}${o.it.all_day ? '' : ' at ' + fmtTime(o.start)}`, rank: 0 });
   }

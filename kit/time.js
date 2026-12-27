@@ -40,6 +40,15 @@ export function fmtDur(min) {
   return h && m ? `${h}h ${m}m` : h ? `${h}h` : `${m}m`;
 }
 
+// "Keep it on the calendar until it's done" (item.carry): an undone task shows on every day from its
+// date through today; once done it stays through the day it was finished.
+export const CARRY_KINDS = ['task', 'assignment', 'reminder'];
+export function carryEnd(it, b) {
+  if (!it.carry || it.recur || !CARRY_KINDS.includes(it.kind)) return null;
+  const e = it.done ? sod(new Date(it.done_at || it.updated_at || Date.now())) : sod(new Date());
+  return e > b ? e : b;
+}
+
 // --- repeating items (mirrors public.docket_occurs_on in SQL) ---
 export function occursOn(it, day) {
   if (!it.start_at || it.deleted_at) return false;
@@ -48,6 +57,7 @@ export function occursOn(it, day) {
   if (!r || !r.freq) {
     let e = it.end_at ? sod(new Date(it.end_at)) : b;
     if (it.end_at && !it.all_day && hm(new Date(it.end_at)) === '00:00' && e > b) e = addDays(e, -1);
+    const ce = carryEnd(it, b); if (ce) e = ce;
     return d >= b && d <= (e > b ? e : b);
   }
   if (d < b) return false;
@@ -89,6 +99,7 @@ export function expand(items, from, to) {
       const b = sod(new Date(it.start_at));
       let e = it.end_at ? sod(new Date(it.end_at)) : b;
       if (it.end_at && !it.all_day && hm(new Date(it.end_at)) === '00:00' && e > b) e = addDays(e, -1);
+      const ce = carryEnd(it, b); if (ce) e = ce;
       if (e < f || b >= t) continue;
       for (let d = b < f ? f : b; d <= e && d < t; d = addDays(d, 1)) out.push(occ(it, d));
       continue;
