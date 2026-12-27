@@ -10,6 +10,7 @@ import { parseICS } from './ics.js';
 import { ic } from './icons.js';
 import { seedDemo } from './demo.js';
 import * as Push from './push.js';
+import * as Ask from './chat.js';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
 const $ = (s, r = document) => r.querySelector(s);
@@ -70,6 +71,7 @@ function shell() {
       if (e.key === 'n' || e.key === 'c') { e.preventDefault(); openQuick(); }
       if (e.key === '/') { e.preventDefault(); go('#/search'); }
       if (e.key === 't') go('#/today');
+      if (e.key === 'a') { e.preventDefault(); go('#/ask'); }
     }
   });
 }
@@ -89,7 +91,7 @@ function renderSide(r) {
   const counts = {};
   for (const o of T.expand(S.items, today, T.addDays(today, 7))) if (!o.done) counts[o.it.category_id || 'cat-personal'] = (counts[o.it.category_id || 'cat-personal'] || 0) + 1;
   const open = S.items.filter((i) => ['task', 'assignment', 'test'].includes(i.kind) && !i.recur && !i.done).length;
-  const nav = [['today', 'today', 'Today'], ['cal', 'cal', 'Calendar'], ['tasks', 'tasks', 'Tasks', open], ['search', 'search', 'Search'], ['settings', 'gear', 'Settings']];
+  const nav = [['today', 'today', 'Today'], ['cal', 'cal', 'Calendar'], ['tasks', 'tasks', 'Tasks', open], ['ask', 'chat', 'Ask'], ['search', 'search', 'Search'], ['settings', 'gear', 'Settings']];
   $('#side').innerHTML = `
     <a class="brand" href="#/today"><img src="icons/icon-192.png" alt=""><span><b>Docket<i>.</i></b><small>The Hideaway</small></span></a>
     <button class="btn primary fab" data-act="quick">${ic('plus')} New</button>
@@ -116,13 +118,14 @@ function miniMonth(r) {
 
 function renderTabs(r) {
   const t = (v, i, l) => `<a href="#/${v}" class="${r.v === v ? 'on' : ''}">${ic(i)}<span>${l}</span></a>`;
-  $('#tabs').innerHTML = `${t('today', 'today', 'Today')}${t('cal', 'cal', 'Calendar')}<button class="add" data-act="quick" aria-label="Add">${ic('plus')}</button>${t('tasks', 'tasks', 'Tasks')}${t('search', 'search', 'Search')}`;
+  $('#tabs').innerHTML = `${t('today', 'today', 'Today')}${t('cal', 'cal', 'Calendar')}<button class="add" data-act="quick" aria-label="Add">${ic('plus')}</button>${t('tasks', 'tasks', 'Tasks')}${t('ask', 'chat', 'Ask')}`;
 }
 
 function renderTop(r) {
-  const titles = { today: '', cal: 'Calendar', tasks: 'Tasks', search: 'Search', settings: 'Settings' };
+  const titles = { today: '', cal: 'Calendar', tasks: 'Tasks', ask: 'Ask', search: 'Search', settings: 'Settings' };
   $('#top').innerHTML = `<div class="mobile-brand"><img src="icons/icon-192.png" alt=""><span class="ttl">Docket</span></div>
     <span class="sp"></span>
+    <a class="icon-btn m-only" href="#/search" aria-label="Search">${ic('search')}</a>
     <button class="icon-btn" data-act="sync" aria-label="Sync" title="${esc(sync.state.status)}">${ic(sync.state.status === 'syncing' ? 'sync' : 'cloud')}</button>
     <a class="icon-btn" href="#/settings" aria-label="Settings">${ic('gear')}</a>`;
 }
@@ -136,6 +139,7 @@ function render() {
   else if (r.v === 'tasks') v.innerHTML = viewTasks();
   else if (r.v === 'search') { v.innerHTML = viewSearch(); const i = $('#q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   else if (r.v === 'settings') v.innerHTML = viewSettings();
+  else if (r.v === 'ask') Ask.mountAsk(v, () => ({ items: S.items, cats: S.cats }));
   else v.innerHTML = viewToday();
   if (r.v === 'cal' && S.calMode !== 'month') {
     const b = $('.tg-body');
@@ -477,6 +481,8 @@ function viewSettings() {
   <div class="card"><h3>${ic('upload')}Calendar files</h3>
     <p>Bring in a school calendar, a karate or tabla schedule, or anything you can download as an .ics calendar file. Re-importing the same file updates it instead of doubling it.</p>
     <label class="btn sm" style="cursor:pointer">${ic('upload')} Import .ics file<input type="file" accept=".ics,text/calendar" data-act="ics" hidden></label></div>
+
+  ${Ask.settingsCard()}
 
   ${pushCard()}
 
@@ -874,12 +880,14 @@ async function boot() {
   if (!DEMO) await unlock({ title: 'Docket', icon: 'icons/icon-192.png', onReset: () => store.wipe() });
   if (DEMO) await seedDemo(store);
   await load();
+  await Ask.loadKey();
   await drainInbox('docket', applyDocket);
   if (!DEMO) { try { await ensureLaundrySchedule(store); } catch {} await load(); }
   render();
   if (back && back.purpose === 'classroom' && back.ok) runClassroom(true);
   else if (back && !back.ok && back.error && back.error !== 'state') toast(back.error === 'access_denied' ? 'Google sign-in was cancelled or blocked' : 'Google needs you to sign in again');
-  store.on(async (cols) => { await load(); if (cols.has('docket.items')) Push.scheduleSoon(() => S.items); if (!$('#sheet').classList.contains('show')) render(); else renderSide(route()); });
+  store.on(async (cols) => { await load(); if (cols.has('docket.private')) { const had = Ask.hasKey(); await Ask.loadKey(); if (had !== Ask.hasKey() && route().v === 'ask') $('#view').innerHTML = ''; } if (cols.has('docket.items')) Push.scheduleSoon(() => S.items); if (!$('#sheet').classList.contains('show') && (route().v !== 'ask' || !$('#ask'))) render(); else renderSide(route()); });
+  document.addEventListener('ask:changed', () => { const r = route(); if (r.v === 'settings') render(); if (r.v === 'ask') { $('#view').innerHTML = ''; render(); } });
   if (!DEMO) { Push.scheduleSoon(() => S.items, 1500); setInterval(() => Push.schedule(S.items).catch(() => {}), 60 * 6e4); }
   sync.onState(() => { const r = route(); renderSide(r); renderTop(r); if (r.v === 'settings' && !$('#sheet').classList.contains('show')) render(); });
   if (!DEMO) {
