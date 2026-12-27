@@ -1,5 +1,5 @@
 // Docket service worker: opens offline, shows reminder alerts.
-const V = 'docket-v8';
+const V = 'docket-v9';
 const SHELL = ['./', 'index.html', 'css/docket.css', 'kit/hideaway.css', 'kit/hideaway.js', 'kit/config.js', 'kit/store.js', 'kit/google.js', 'kit/lock.js', 'kit/time.js', 'kit/docket-actions.js', 'kit/inbox.js', 'kit/closet-actions.js',
   'js/app.js', 'js/parse.js', 'js/smart.js', 'js/classroom.js', 'js/ics.js', 'js/icons.js', 'js/demo.js', 'js/push.js', 'icons/icon-192.png', 'manifest.webmanifest', 'kit/fonts/fraunces-latin-wght-normal.woff2', 'kit/fonts/fraunces-latin-wght-italic.woff2', 'kit/fonts/inter-tight-latin-wght-normal.woff2', 'kit/fonts/jetbrains-mono-latin-wght-normal.woff2'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
