@@ -730,6 +730,7 @@ function readEditor(sh) {
   e.dress = f.dress.value || null; e.priority = +f.priority.value;
   if (!e.category_id) e.category_id = guessCategory([e.title, e.course].join(' '), S.cats);
   e.all_day = f.allday.checked;
+  if (f.carry && f.carry.checked && !f.date.value && T.CARRY_KINDS.includes(e.kind)) { f.date.value = T.ymd(new Date()); if (!f.t.value) { f.allday.checked = true; e.all_day = true; } }
   if (f.date.value && e.kind !== 'note') {
     const s = T.fromYmd(f.date.value);
     if (!e.all_day && f.t.value) { const [h, m] = f.t.value.split(':').map(Number); s.setHours(h, m); }
