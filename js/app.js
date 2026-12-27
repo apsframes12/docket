@@ -602,7 +602,10 @@ function openChat(prefill) {
       saveLog(l); return draw();
     }
   });
-  if (prefill) send(prefill); else if (geminiKey()) setTimeout(() => form.q.focus(), 80);
+  if (!prefill) prefill = sessionStorage.getItem('docket.chat.pending') || '';
+  if (prefill && !geminiKey()) { sessionStorage.setItem('docket.chat.pending', prefill); setTimeout(() => $('#gemkey', sh)?.focus(), 80); }
+  else if (prefill) { sessionStorage.removeItem('docket.chat.pending'); send(prefill); }
+  else if (geminiKey()) setTimeout(() => form.q.focus(), 80);
 }
 function openQuick(pre = {}) {
   const hints = ['Chem test Friday', 'Karate every Tue and Thu 6-7pm', 'Call mom tomorrow at 5', 'English essay due Jan 8', 'Remind me to pack my gi tonight'];
