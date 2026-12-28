@@ -10,7 +10,7 @@ import { parseICS } from './ics.js';
 import { ic } from './icons.js';
 import { seedDemo } from './demo.js';
 import * as Push from './push.js';
-import { ask as askAssistant, toVerb, geminiKey, setGeminiKey } from './assistant.js';
+import * as Ask from './chat.js';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
 const $ = (s, r = document) => r.querySelector(s);
@@ -71,6 +71,7 @@ function shell() {
       if (e.key === 'n' || e.key === 'c') { e.preventDefault(); openQuick(); }
       if (e.key === '/') { e.preventDefault(); go('#/search'); }
       if (e.key === 't') go('#/today');
+      if (e.key === 'a') { e.preventDefault(); go('#/ask'); }
     }
   });
 }
@@ -90,7 +91,7 @@ function renderSide(r) {
   const counts = {};
   for (const o of T.expand(S.items, today, T.addDays(today, 7))) if (!o.done) counts[o.it.category_id || 'cat-personal'] = (counts[o.it.category_id || 'cat-personal'] || 0) + 1;
   const open = S.items.filter((i) => ['task', 'assignment', 'test'].includes(i.kind) && !i.recur && !i.done).length;
-  const nav = [['today', 'today', 'Today'], ['cal', 'cal', 'Calendar'], ['tasks', 'tasks', 'Tasks', open], ['search', 'search', 'Search'], ['settings', 'gear', 'Settings']];
+  const nav = [['today', 'today', 'Today'], ['cal', 'cal', 'Calendar'], ['tasks', 'tasks', 'Tasks', open], ['ask', 'chat', 'Ask'], ['search', 'search', 'Search'], ['settings', 'gear', 'Settings']];
   $('#side').innerHTML = `
     <a class="brand" href="#/today"><img src="icons/icon-192.png" alt=""><span><b>Docket<i>.</i></b><small>The Hideaway</small></span></a>
     <button class="btn primary fab" data-act="quick">${ic('plus')} New</button>
@@ -117,14 +118,14 @@ function miniMonth(r) {
 
 function renderTabs(r) {
   const t = (v, i, l) => `<a href="#/${v}" class="${r.v === v ? 'on' : ''}">${ic(i)}<span>${l}</span></a>`;
-  $('#tabs').innerHTML = `${t('today', 'today', 'Today')}${t('cal', 'cal', 'Calendar')}<button class="add" data-act="quick" aria-label="Add">${ic('plus')}</button>${t('tasks', 'tasks', 'Tasks')}${t('search', 'search', 'Search')}`;
+  $('#tabs').innerHTML = `${t('today', 'today', 'Today')}${t('cal', 'cal', 'Calendar')}<button class="add" data-act="quick" aria-label="Add">${ic('plus')}</button>${t('tasks', 'tasks', 'Tasks')}${t('ask', 'chat', 'Ask')}`;
 }
 
 function renderTop(r) {
-  const titles = { today: '', cal: 'Calendar', tasks: 'Tasks', search: 'Search', settings: 'Settings' };
+  const titles = { today: '', cal: 'Calendar', tasks: 'Tasks', ask: 'Ask', search: 'Search', settings: 'Settings' };
   $('#top').innerHTML = `<div class="mobile-brand"><img src="icons/icon-192.png" alt=""><span class="ttl">Docket</span></div>
     <span class="sp"></span>
-    <button class="icon-btn" data-act="chat" aria-label="Ask Docket" title="Ask Docket">${ic('chat')}</button>
+    <a class="icon-btn m-only" href="#/search" aria-label="Search">${ic('search')}</a>
     <button class="icon-btn" data-act="sync" aria-label="Sync" title="${esc(sync.state.status)}">${ic(sync.state.status === 'syncing' ? 'sync' : 'cloud')}</button>
     <a class="icon-btn" href="#/settings" aria-label="Settings">${ic('gear')}</a>`;
 }
@@ -138,6 +139,7 @@ function render() {
   else if (r.v === 'tasks') v.innerHTML = viewTasks();
   else if (r.v === 'search') { v.innerHTML = viewSearch(); const i = $('#q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   else if (r.v === 'settings') v.innerHTML = viewSettings();
+  else if (r.v === 'ask') Ask.mountAsk(v, () => ({ items: S.items, cats: S.cats }));
   else v.innerHTML = viewToday();
   if (r.v === 'cal' && S.calMode !== 'month') {
     const b = $('.tg-body');
@@ -483,6 +485,8 @@ function viewSettings() {
     <p>Bring in a school calendar, a karate or tabla schedule, or anything you can download as an .ics calendar file. Re-importing the same file updates it instead of doubling it.</p>
     <label class="btn sm" style="cursor:pointer">${ic('upload')} Import .ics file<input type="file" accept=".ics,text/calendar" data-act="ics" hidden></label></div>
 
+  ${Ask.settingsCard()}
+
   ${pushCard()}
 
   <div class="card"><h3>${ic('grid')}Categories</h3>
@@ -495,11 +499,6 @@ function viewSettings() {
     <div class="row2"><button class="btn sm" data-act="lock">${ic('lock')} Lock now</button><button class="btn sm ghost" data-act="trash">${ic('trash')} Recently deleted</button></div></div>
 
   <div class="card"><h3>${ic('home')}The Hideaway</h3><p>Your personal apps. Docket shares its calendar with Fit Check.</p>${switcherHTML('docket')}</div>
-
-  <div class="card"><h3>${ic('chat')}Assistant <span class="faint" style="font:500 12px var(--ui)">Ask Docket in plain words</span></h3>
-    <p>Type things like “add build out Trenchwire and keep it on until I finish” or “move karate to 7”. Docket uses your own free Gemini key. It stays on this device only and is never synced or backed up.</p>
-    ${geminiKey() ? `<div class="row2"><span class="status-pill ok"><i></i>Gemini key saved on this device</span></div><div class="row2" style="margin-top:10px"><button class="btn sm" data-act="chat">${ic('chat')} Ask Docket</button><button class="btn sm ghost" data-act="gemoff">Remove key</button></div>`
-    : `${gemKeyForm()}`}</div>
 
   <div class="card"><h3>${ic('gear')}Google setup <span class="faint" style="font:500 12px var(--ui)">one time, for every Hideaway app</span></h3>
     ${cid ? `<p><span class="status-pill ok"><i></i>Done. Docket, Fit Check and Stack all use this one setup.</span></p><p class="faint">${google.connected('drive') ? `Signed in as ${esc(google.email('drive') || 'your Google account')}. On this browser that one sign-in connects every Hideaway app.` : 'Tap Connect Google Drive above once. On this browser it connects every Hideaway app.'} On iPhone, each Home Screen app keeps its own storage, so each one asks for a single Connect tap, nothing to type.</p><details><summary class="faint" style="cursor:pointer">Change client ID or see the steps</summary>` : ''}
@@ -532,81 +531,6 @@ function closeSheet() {
 }
 
 /* quick add */
-function gemKeyForm() {
-  return `<ol class="steps"><li>Go to <code>aistudio.google.com</code>, sign in, and open <b>Get API key</b>.</li><li>Make a new project just for Docket, so it has its own free limit, and create a key in it.</li><li>Paste it here.</li></ol>
-    <div class="field"><span>Gemini API key</span><input class="input" id="gemkey" placeholder="Paste your key" autocomplete="off" spellcheck="false"></div>
-    <div class="row2" style="margin-top:10px"><button class="btn sm primary" data-act="savegem">Save key</button></div>`;
-}
-const CHAT = 'docket.chat';
-const chatLog = () => { try { return JSON.parse(sessionStorage.getItem(CHAT)) || []; } catch { return []; } };
-const saveLog = (l) => sessionStorage.setItem(CHAT, JSON.stringify(l.slice(-30)));
-function chatMsgHTML(m, i) {
-  if (m.role === 'user') return `<div class="cm me">${esc(m.text)}</div>`;
-  const done = (m.done || []).map((x) => `<div class="cact">${ic(x.ok ? 'check' : 'x')}<span>${esc(x.line)}</span></div>`).join('');
-  const ask = (m.confirm || []).length && !m.confirmed ? `<div class="cbtns"><button class="btn sm danger" data-cdel="${i}">Delete ${m.confirm.length === 1 ? esc(m.confirm[0].payload.match) : m.confirm.length + ' items'}</button><button class="btn sm ghost" data-ckeep="${i}">Keep it</button></div>` : '';
-  const undo = (m.added || []).length && !m.undone ? `<div class="cbtns"><button class="btn sm ghost" data-cundo="${i}">Undo</button></div>` : '';
-  return `<div class="cm bot">${esc(m.text)}${done}${ask}${undo}</div>`;
-}
-function verbLine(v, res) {
-  const p = v.payload;
-  if (v.type === 'docket.add_item') {
-    const when = p.date ? T.fmtDay(T.fromYmd(p.date), new Date()) + (p.time ? ' at ' + T.fmtTime(T.atTime(T.fromYmd(p.date), p.time)) : '') : 'no date';
-    return `Added ${p.kind === 'task' ? 'task' : p.kind}: ${p.title} (${when}${p.carry ? ', stays on until you check it off' : ''})`;
-  }
-  if (v.type === 'docket.add_note') return res && res.title ? `Note added to ${res.title}` : 'Note added';
-  if (v.type === 'docket.complete') return `Checked off: ${res.title}`;
-  if (v.type === 'docket.move') return `Moved ${res.title} to ${T.fmtDay(new Date(res.start_at), new Date())}${res.start_at ? ' at ' + T.fmtTime(new Date(res.start_at)) : ''}`;
-  if (v.type === 'docket.delete') return `Deleted ${res.title}`;
-  return 'Done';
-}
-function openChat(prefill) {
-  const sh = openSheet(`<div class="sh-top"><h2>Ask Docket</h2><button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div>
-    ${geminiKey() ? '' : `<div class="chat-setup"><p>Docket's assistant runs on your own free Gemini key. One time on this device:</p>${gemKeyForm()}</div>`}
-    <div class="chat" id="chatlog"></div>
-    <form class="chat-in" id="chatform"><input name="q" placeholder="Add, move, finish or ask about anything" autocomplete="off" enterkeyhint="send" ${geminiKey() ? '' : 'disabled'}><button class="btn primary" type="submit" ${geminiKey() ? '' : 'disabled'}>Send</button></form>`, 'chatsheet');
-  sh._chat = true;
-  const logEl = $('#chatlog', sh), form = $('#chatform', sh);
-  const draw = () => {
-    const l = chatLog();
-    logEl.innerHTML = l.length ? l.map(chatMsgHTML).join('') : `<div class="chat-empty"><b>Try:</b>${['Add build out Trenchwire to my calendar and keep it on there until I finish', 'Chem test next Friday', 'Move karate tomorrow to 7pm', 'What do I have this week?'].map((x) => `<button type="button" data-try>${esc(x)}</button>`).join('')}</div>`;
-    logEl.scrollTop = logEl.scrollHeight;
-  };
-  draw();
-  const send = async (text) => {
-    if (!text.trim() || !geminiKey()) return;
-    const l = chatLog(); const hist = l.map((m) => ({ role: m.role, text: m.text }));
-    l.push({ role: 'user', text }); saveLog(l); draw();
-    logEl.insertAdjacentHTML('beforeend', '<div class="cm bot typing"><i></i><i></i><i></i></div>'); logEl.scrollTop = logEl.scrollHeight;
-    form.q.disabled = true;
-    let out;
-    try { out = await askAssistant(text, hist, { items: S.items, cats: S.cats, now: new Date() }); }
-    catch (e) { const l2 = chatLog(); l2.push({ role: 'model', text: e.message || 'Something went wrong. Try again.' }); saveLog(l2); form.q.disabled = false; draw(); form.q.focus(); return; }
-    const verbs = out.actions.map((a) => toVerb(a)).filter(Boolean);
-    const msg = { role: 'model', text: out.reply || (verbs.length ? 'Done.' : 'I couldn’t tell what to do with that.'), done: [], added: [], confirm: verbs.filter((v) => v.type === 'docket.delete') };
-    for (const v of verbs.filter((x) => x.type !== 'docket.delete')) {
-      try { const res = await applyDocket(store, { ...v, source: 'assistant' }); msg.done.push({ ok: true, line: verbLine(v, res) }); if (v.type === 'docket.add_item' && res.id && !res.existed) msg.added.push(res.id); }
-      catch (e) { msg.done.push({ ok: false, line: `${e.message || 'Couldn’t do that'}${v.payload.match ? ': ' + v.payload.match : ''}` }); }
-    }
-    const l3 = chatLog(); l3.push(msg); saveLog(l3); form.q.disabled = false; draw(); form.q.focus();
-  };
-  form.addEventListener('submit', (ev) => { ev.preventDefault(); const t = form.q.value; form.q.value = ''; send(t); });
-  logEl.addEventListener('click', async (ev) => {
-    const b = ev.target.closest('button'); if (!b) return; ev.stopPropagation();
-    if (b.dataset.try != null) { form.q.value = b.textContent; form.q.focus(); return; }
-    const l = chatLog();
-    if (b.dataset.cundo != null) { const m = l[+b.dataset.cundo]; for (const idd of m.added || []) await store.del(COL, idd); m.undone = true; m.done.push({ ok: true, line: 'Undone' }); saveLog(l); return draw(); }
-    if (b.dataset.ckeep != null) { const m = l[+b.dataset.ckeep]; m.confirmed = true; m.done.push({ ok: true, line: 'Kept it' }); saveLog(l); return draw(); }
-    if (b.dataset.cdel != null) {
-      const m = l[+b.dataset.cdel]; m.confirmed = true;
-      for (const v of m.confirm) { try { const res = await applyDocket(store, v); m.done.push({ ok: true, line: verbLine(v, res) + ' (find it in Settings > Recently deleted)' }); } catch (e) { m.done.push({ ok: false, line: e.message }); } }
-      saveLog(l); return draw();
-    }
-  });
-  if (!prefill) prefill = sessionStorage.getItem('docket.chat.pending') || '';
-  if (prefill && !geminiKey()) { sessionStorage.setItem('docket.chat.pending', prefill); setTimeout(() => $('#gemkey', sh)?.focus(), 80); }
-  else if (prefill) { sessionStorage.removeItem('docket.chat.pending'); send(prefill); }
-  else if (geminiKey()) setTimeout(() => form.q.focus(), 80);
-}
 function openQuick(pre = {}) {
   const hints = ['Chem test Friday', 'Karate every Tue and Thu 6-7pm', 'Call mom tomorrow at 5', 'English essay due Jan 8', 'Remind me to pack my gi tonight'];
   const sh = openSheet(`<div class="sh-top"><h2>Add to Docket</h2><button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div>
@@ -772,7 +696,7 @@ function openPlan(id) {
 /* ---------------- actions (one listener) ---------------- */
 document.addEventListener('submit', (ev) => {
   const f = ev.target.closest('[data-askbar]'); if (!f) return;
-  ev.preventDefault(); const t = f.q.value.trim(); f.q.value = ''; openChat(t || undefined);
+  ev.preventDefault(); const t = f.q.value.trim(); f.q.value = ''; Ask.queue(t); go('#/ask');
 });
 document.addEventListener('click', async (ev) => {
   const el = ev.target.closest('[data-act]'); if (!el) return;
@@ -782,9 +706,7 @@ document.addEventListener('click', async (ev) => {
   const r = route();
   switch (a) {
     case 'quick': return openQuick({ kind: el.dataset.kind });
-    case 'chat': return openChat();
-    case 'savegem': { const v = ($('#gemkey') || {}).value?.trim() || ''; if (v.length < 20) return toast('That key looks too short'); setGeminiKey(v); toast('Gemini key saved on this device'); return $('#chatlog') && $('#sheet').classList.contains('show') ? openChat() : render(); }
-    case 'gemoff': { setGeminiKey(''); toast('Gemini key removed from this device'); return render(); }
+    case 'chat': return go('#/ask');
     case 'close': return closeSheet();
     case 'hint': { const i = $('#qa'); i.value = el.textContent; i.dispatchEvent(new Event('input')); i.focus(); return; }
     case 'qa-add': return quickAdd($('#sheet'));
@@ -969,12 +891,14 @@ async function boot() {
   if (!DEMO) await unlock({ title: 'Docket', icon: 'icons/icon-192.png', onReset: () => store.wipe() });
   if (DEMO) await seedDemo(store);
   await load();
+  await Ask.loadKey();
   await drainInbox('docket', applyDocket);
   if (!DEMO) { try { await ensureLaundrySchedule(store); } catch {} await load(); }
   render();
   if (back && back.purpose === 'classroom' && back.ok) runClassroom(true);
   else if (back && !back.ok && back.error && back.error !== 'state') toast(back.error === 'access_denied' ? 'Google sign-in was cancelled or blocked' : 'Google needs you to sign in again');
-  store.on(async (cols) => { await load(); if (cols.has('docket.items')) Push.scheduleSoon(() => S.items); if (!$('#sheet').classList.contains('show')) render(); else renderSide(route()); });
+  store.on(async (cols) => { await load(); if (cols.has('docket.private')) { const had = Ask.hasKey(); await Ask.loadKey(); if (had !== Ask.hasKey() && route().v === 'ask') $('#view').innerHTML = ''; } if (cols.has('docket.items')) Push.scheduleSoon(() => S.items); if (!$('#sheet').classList.contains('show') && (route().v !== 'ask' || !$('#ask'))) render(); else renderSide(route()); });
+  document.addEventListener('ask:changed', () => { const r = route(); if (r.v === 'settings') render(); if (r.v === 'ask') { $('#view').innerHTML = ''; render(); } });
   if (!DEMO) { Push.scheduleSoon(() => S.items, 1500); setInterval(() => Push.schedule(S.items).catch(() => {}), 60 * 6e4); }
   sync.onState(() => { const r = route(); renderSide(r); renderTop(r); if (r.v === 'settings' && !$('#sheet').classList.contains('show')) render(); });
   if (!DEMO) {
