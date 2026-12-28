@@ -137,7 +137,7 @@ async function modelList() {
   let list = [];
   try {
     const r = await fetch(`${API}/models?pageSize=200`, { headers: { 'x-goog-api-key': key } });
-    if (r.status === 400 || r.status === 401 || r.status === 403) throw Object.assign(new Error('bad key'), { badKey: true });
+    if (r.status === 400 || r.status === 401 || r.status === 403) throw Object.assign(new Error('Gemini did not accept that key. Check it in Settings > Ask.'), { badKey: true });
     const j = await r.json();
     const ver = (n) => { const m = n.match(/gemini-(\d+(?:\.\d+)?)/); return m ? +m[1] : 0; };
     list = (j.models || [])
